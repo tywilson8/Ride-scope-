@@ -57,6 +57,7 @@ ol{padding-left:20px;margin:8px 0}li{margin-bottom:4px}
     <div class="btns">
       <button class="rec" id="recBtn" type="button">● Record ride</button>
       <label class="file" id="fileLbl">Import CSV<input type="file" id="fileIn" accept=".csv,.txt,text/csv"></label>
+      <button id="sendBtn" type="button">Send run</button>
       <button id="ghostBtn" type="button" title="Keep this run as a faint trace to compare against the next one">Hold as before</button>
     </div>
   </div>
@@ -114,7 +115,7 @@ ol{padding-left:20px;margin:8px 0}li{margin-bottom:4px}
 {
 const $=id=>document.getElementById(id);
 const FPM=196.85, G=9.80665, FT=3.28084;
-let run=null, ghost=null, sample=true;
+let run=null, ghost=null, sample=true, lastRaw=null;
 
 /* ---------- sample run (synthetic, marked as sample) ---------- */
 function makeSample(){
@@ -303,7 +304,7 @@ function render(){
 function load(raw,isSample,msg){
   const r=analyze(raw);
   if(!r){status('No motion found in that recording — was the phone still on the floor during the run?');return;}
-  run=r; sample=isSample;
+  run=r; sample=isSample; lastRaw=raw;
   if($('dir').value==='auto') {}
   status(msg||'');
   render();
@@ -339,6 +340,20 @@ $('recBtn').addEventListener('click',async()=>{
   status('Recording… set the phone flat, screen up, wait 2 s, then run the car.');
 });
 
+$('sendBtn').addEventListener('click',async()=>{
+  if(!lastRaw||sample){status('Record a ride first, then tap Send run.');return;}
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  const name=`ride_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.csv`;
+  const csv='time_s,accel_z_ms2\n'+lastRaw.t.map((t,i)=>t.toFixed(4)+','+lastRaw.a[i].toFixed(4)).join('\n');
+  const dir=$('dir').value==='auto'?run.auto:$('dir').value;
+  const text=`Ride scope run (${dir}). Settings: contract ${$('vc').value} fpm, leveling ${$('vl').value} fpm, accel ${$('ta').value} ft/s², decel ${$('td').value} ft/s², leveling time ${$('tl').value} s. Readings: `+[...document.querySelectorAll('#read .cell')].map(c=>c.querySelector('span').textContent+' '+c.querySelector('b').textContent).join(', ');
+  const file=new File([csv],name,{type:'text/csv'});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text});status('Sent.');return;}
+  }catch(e){if(e&&e.name==='AbortError'){status('');return;}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();
+  status('Saved '+name+' — attach it in the Claude chat.');
+});
 $('ghostBtn').addEventListener('click',()=>{if(run){ghost=run;status('Held this run. Make your adjustment, record again, and compare.');draw();}});
 ['dir','vc','vl','ta','td','tl'].forEach(id=>$(id).addEventListener('input',()=>{try{localStorage.setItem('rs_'+id,$(id).value)}catch(e){};render();}));
 ['dir','vc','vl','ta','td','tl'].forEach(id=>{try{const v=localStorage.getItem('rs_'+id);if(v!==null)$(id).value=v;}catch(e){}});
