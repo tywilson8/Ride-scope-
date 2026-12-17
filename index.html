@@ -1,10 +1,9 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ride Scope">
 <title>Hydro ride scope</title>
-
-
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<style>body{padding-top:env(safe-area-inset-top,0px)}
+<style>
+body{padding-top:env(safe-area-inset-top,0px)}
 :root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#e6eaee,#1f2327);--ink:light-dark(#0c0e10,#eef1f3);--mute:light-dark(#4b545c,#9aa4ad);--line:light-dark(#aab3bb,#33393f);--red:#e8251a;--scr:#07110c;--grid:#15301f;--trace:#3cff8a;--demand:#ffd23c;--ghost:#6a7f9a;--acc:#4cc3ff}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -46,13 +45,14 @@ details{margin-top:18px;background:var(--panel);border:1px solid var(--line);bor
 summary{font:600 16px "Inter Tight",Inter,sans-serif;cursor:pointer;min-height:28px}
 ol{padding-left:20px;margin:8px 0}li{margin-bottom:4px}
 .tag{font-size:12px;background:var(--red);color:#fff;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:middle}
-</style></head><body>
+</style>
+</head><body>
 
 <div class="band">
   <div class="top">
     <div>
       <h1>Hydro ride scope</h1>
-      <p class="mute">Phone flat on the car floor, screen up. Speed trace vs. target profile, then what to turn.</p>
+      <p class="mute">Phone flat on the car floor. Speed trace vs. target profile, then what to turn.</p>
     </div>
     <div class="btns">
       <button class="rec" id="recBtn" type="button">● Record ride</button>
@@ -96,15 +96,16 @@ ol{padding-left:20px;margin:8px 0}li{margin-bottom:4px}
       <label>Target accel (ft/s²)<input id="ta" type="number" inputmode="decimal" step="0.1" value="1.5"></label>
       <label>Target decel (ft/s²)<input id="td" type="number" inputmode="decimal" step="0.1" value="1.5"></label>
       <label>Target leveling time (s)<input id="tl" type="number" inputmode="decimal" step="0.1" value="1.0"></label>
+      <label>Older files (no gravity)<select id="flip"><option value="as">Read as recorded</option><option value="rev">Read reversed</option></select></label>
     </div>
-    <p class="mute" style="margin-top:10px">Defaults are typical starting points, not Bucher factory numbers. Put in the job's contract speed and whatever your valve setup sheet calls for.</p>
+    <p class="mute" style="margin-top:10px">Defaults are typical starting points, not Bucher factory numbers. Put in the job's contract speed and whatever your valve setup sheet calls for. "Older files" only matters for imported files that don't carry a gravity reading; live recordings figure out which way is up on their own.</p>
   </details>
 
   <details>
     <summary>How to get a recording</summary>
     <ol>
-      <li><b>Live:</b> tap Record ride, set the phone flat on the floor screen-up, run the car, pick it up and tap Stop after it's leveled and still. Some phones and browsers block motion sensors inside this page; if the status line says no sensor data, use a recorder app instead.</li>
-      <li><b>Recorder app (most reliable):</b> free <b>phyphox</b> → "Acceleration (without g)", or <b>Physics Toolbox Sensor Suite</b> → g-Force Meter. Start recording, set phone flat, let it sit still ~2 s, run the car, wait ~2 s after stop, end. Export as <b>CSV</b> and import it here.</li>
+      <li><b>Live:</b> tap Record ride, set the phone flat on the floor (screen up or down, it works out which from gravity), run the car, pick it up and tap Stop after it's leveled and still. Some phones and browsers block motion sensors inside this page; if the status line says no sensor data, use a recorder app instead.</li>
+      <li><b>Recorder app:</b> free <b>phyphox</b> or <b>Physics Toolbox Sensor Suite</b>. Start recording, set phone flat, let it sit still ~2 s, run the car, wait ~2 s after stop, end. Export as <b>CSV</b> and import it here. A file that includes gravity (g-Force Meter, or "Acceleration with g") lets Auto-detect call direction reliably.</li>
       <li>Keep the phone still against the floor (no feet touching it). Leave a couple seconds of stillness before and after — the math uses those to zero itself.</li>
     </ol>
     <p class="mute">The phone measures the car's actual motion (feedback). It can't see the valve's coil/solenoid demand, so "target" is the ideal profile built from the settings above. For a true demand trace, scope the valve's control signal and compare the timing.</p>
@@ -115,11 +116,11 @@ ol{padding-left:20px;margin:8px 0}li{margin-bottom:4px}
 {
 const $=id=>document.getElementById(id);
 const FPM=196.85, G=9.80665, FT=3.28084;
-let run=null, ghost=null, sample=true, lastRaw=null;
+let run=null, ghost=null, sample=true, lastRaw=null, lastIn=null;
 
 /* ---------- sample run (synthetic, marked as sample) ---------- */
 function makeSample(){
-  const fs=100, t=[], a=[]; let v=0;
+  const fs=100, t=[], a=[];
   const prof=tt=>{ // velocity m/s
     if(tt<2) return 0;
     if(tt<2.1) return 0.12*(tt-2)/0.1;         // start bump
@@ -135,7 +136,26 @@ function makeSample(){
     a.push((v2-prof(tt))*fs + (Math.random()-.5)*0.04 + (tt>4&&tt<7?Math.sin(tt*40)*0.03:0));
     t.push(tt);
   }
-  return {t,a};
+  return {t,a,upKnown:true};
+}
+
+/* ---------- make "up" positive, whatever way the phone faces or the browser reports ----------
+   Gravity always reads the same sign as an upward push on the same axis, on any phone,
+   so the sign of the at-rest gravity reading tells us which way is up. */
+function orient(raw){
+  if(raw.upKnown) return raw;
+  const g=raw.g||[];
+  const ok=g.map((x,i)=>[x,i]).filter(([x])=>x!=null&&isFinite(x));
+  if(ok.length>20){
+    const n0=Math.max(10,Math.round(ok.length*0.08));
+    const rest=ok.slice(0,n0).reduce((s,[x])=>s+x,0)/n0;
+    if(Math.abs(rest)>G*0.5){
+      const sg=Math.sign(rest);
+      const a=raw.a.map((x,i)=>(x!=null&&isFinite(x))?x*sg:((g[i]!=null&&isFinite(g[i]))?(g[i]-rest)*sg:0));
+      return {t:raw.t,a,label:raw.label,upKnown:true};
+    }
+  }
+  return {t:raw.t,a:raw.a.map(x=>(x!=null&&isFinite(x))?x:0),label:raw.label,upKnown:false};
 }
 
 /* ---------- CSV import ---------- */
@@ -149,18 +169,24 @@ function parseCSV(txt){
   const head=lines[0].split(d).map(s=>s.replace(/"/g,'').trim());
   const rows=lines.slice(1).map(l=>l.split(d).map(s=>s.replace(/"/g,'').trim()));
   let ti=head.findIndex(h=>/time/i.test(h)); if(ti<0) ti=0;
-  let ai=head.findIndex(h=>/linear/i.test(h)&&/z/i.test(h));
-  if(ai<0) ai=head.findIndex((h,i)=>i!==ti&&/(^|[^a-y])z/i.test(h));
+  let ai=head.findIndex(h=>/accel_up/i.test(h));
+  if(ai<0) ai=head.findIndex(h=>/linear/i.test(h)&&/z/i.test(h));
+  if(ai<0) ai=head.findIndex((h,i)=>i!==ti&&!/grav/i.test(h)&&/(^|[^a-y])z/i.test(h));
   if(ai<0) ai=Math.min(3,head.length-1);
-  let t=[],a=[];
-  for(const r of rows){const tt=parseTime(r[ti]),aa=parseFloat(r[ai]);if(isFinite(tt)&&isFinite(aa)){t.push(tt);a.push(aa);}}
+  const gi=head.findIndex((h,i)=>i!==ai&&/grav/i.test(h));
+  let t=[],a=[],g=[];
+  for(const r of rows){const tt=parseTime(r[ti]),aa=parseFloat(r[ai]);if(isFinite(tt)&&isFinite(aa)){t.push(tt);a.push(aa);g.push(gi>=0?parseFloat(r[gi]):NaN);}}
   if(t.length<50) throw new Error('Could not find enough numeric time / Z-acceleration rows.');
   const dts=t.slice(1,200).map((x,i)=>x-t[i]).sort((x,y)=>x-y), mdt=dts[dts.length>>1];
   if(mdt>1) t=t.map(x=>x/1000);               // ms
   const t0=t[0]; t=t.map(x=>x-t0);
   const med=[...a].sort((x,y)=>x-y)[a.length>>1];
-  const isG=/g/i.test(head[ai])&&!/m\/s/i.test(head[ai]) || Math.abs(Math.abs(med)-1)<0.2;
+  const isG=/g/i.test(head[ai])&&!/m\/s/i.test(head[ai])&&!/accel_up/i.test(head[ai]) || Math.abs(Math.abs(med)-1)<0.2;
   if(isG) a=a.map(x=>x*G);
+  if(/accel_up/i.test(head[ai])) return {t,a,label:head[ai],upKnown:true};   // saved by this app, already up-positive
+  const med2=[...a].sort((x,y)=>x-y)[a.length>>1];
+  if(Math.abs(med2)>G*0.5) return {t,a,g:a.slice(),label:head[ai]};       // column includes gravity
+  if(gi>=0) return {t,a,g,label:head[ai]};
   return {t,a,label:head[ai]};
 }
 
@@ -302,11 +328,15 @@ function render(){
 }
 
 function load(raw,isSample,msg){
-  const r=analyze(raw);
+  lastIn={raw,isSample,msg};
+  let d=raw;
+  if(!raw.upKnown && $('flip').value==='rev') d={...raw,a:raw.a.map(x=>-x)};
+  const r=analyze(d);
   if(!r){status('No motion found in that recording — was the phone still on the floor during the run?');return;}
-  run=r; sample=isSample; lastRaw=raw;
-  if($('dir').value==='auto') {}
-  status(msg||'');
+  run=r; sample=isSample; lastRaw=d;
+  let m=msg||'';
+  if(!isSample&&!raw.upKnown) m+=' This file has no gravity reading, so Auto-detect can\u2019t tell which way the phone faced. If the direction is backwards, set "Older files" to Read reversed.';
+  status(m.trim());
   render();
 }
 function status(m){$('status').textContent=m;}
@@ -314,7 +344,7 @@ function status(m){$('status').textContent=m;}
 /* ---------- import ---------- */
 $('fileIn').addEventListener('change',async ev=>{
   const f=ev.target.files[0]; if(!f) return;
-  try{const d=parseCSV(await f.text());load(d,false,`Loaded ${f.name} — using column "${d.label}".`);}
+  try{const d=orient(parseCSV(await f.text()));load(d,false,`Loaded ${f.name} — using column "${d.label}".`);}
   catch(err){status('Could not read that file: '+err.message);}
   ev.target.value='';
 });
@@ -328,23 +358,29 @@ $('recBtn').addEventListener('click',async()=>{
     b.textContent='● Record ride'; b.classList.remove('on');
     const r=rec; rec=null;
     if(r.t.length<50){status('No sensor data came through. This browser is blocking motion sensors here — use phyphox or Physics Toolbox and import the CSV.');return;}
-    const t0=r.t[0]; load({t:r.t.map(x=>(x-t0)/1000),a:r.a},false,`Recorded ${r.t.length} samples.`);
+    const t0=r.t[0]; load(orient({t:r.t.map(x=>(x-t0)/1000),a:r.a,g:r.g}),false,`Recorded ${r.t.length} samples.`);
     return;
   }
   try{ if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){const p=await DeviceMotionEvent.requestPermission();if(p!=='granted'){status('Motion permission was denied.');return;}} }catch(e){}
-  rec={t:[],a:[],h:null};
-  rec.h=e=>{const ac=e.acceleration&&e.acceleration.z!=null?e.acceleration.z:(e.accelerationIncludingGravity?e.accelerationIncludingGravity.z:null);if(ac==null)return;rec.t.push(performance.now());rec.a.push(ac);};
+  rec={t:[],a:[],g:[],h:null};
+  rec.h=e=>{
+    const lz=e.acceleration&&e.acceleration.z!=null?e.acceleration.z:null;
+    const gz=e.accelerationIncludingGravity&&e.accelerationIncludingGravity.z!=null?e.accelerationIncludingGravity.z:null;
+    if(lz==null&&gz==null)return;
+    rec.t.push(performance.now());rec.a.push(lz);rec.g.push(gz);
+  };
   window.addEventListener('devicemotion',rec.h);
   rec.chk=setTimeout(()=>{if(rec&&rec.t.length<5)status('No sensor data yet — this browser may block motion sensors in this page. Tap Stop and use a recorder app + Import CSV.');},2500);
   b.textContent='■ Stop'; b.classList.add('on');
-  status('Recording… set the phone flat, screen up, wait 2 s, then run the car.');
+  status('Recording… set the phone flat, wait 2 s, then run the car.');
 });
 
+/* ---------- send run ---------- */
 $('sendBtn').addEventListener('click',async()=>{
   if(!lastRaw||sample){status('Record a ride first, then tap Send run.');return;}
   const d=new Date(),p=n=>String(n).padStart(2,'0');
   const name=`ride_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.csv`;
-  const csv='time_s,accel_z_ms2\n'+lastRaw.t.map((t,i)=>t.toFixed(4)+','+lastRaw.a[i].toFixed(4)).join('\n');
+  const csv='time_s,accel_up_ms2\n'+lastRaw.t.map((t,i)=>t.toFixed(4)+','+lastRaw.a[i].toFixed(4)).join('\n');
   const dir=$('dir').value==='auto'?run.auto:$('dir').value;
   const text=`Ride scope run (${dir}). Settings: contract ${$('vc').value} fpm, leveling ${$('vl').value} fpm, accel ${$('ta').value} ft/s², decel ${$('td').value} ft/s², leveling time ${$('tl').value} s. Readings: `+[...document.querySelectorAll('#read .cell')].map(c=>c.querySelector('span').textContent+' '+c.querySelector('b').textContent).join(', ');
   const file=new File([csv],name,{type:'text/csv'});
@@ -354,9 +390,10 @@ $('sendBtn').addEventListener('click',async()=>{
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();
   status('Saved '+name+' — attach it in the Claude chat.');
 });
+
 $('ghostBtn').addEventListener('click',()=>{if(run){ghost=run;status('Held this run. Make your adjustment, record again, and compare.');draw();}});
-['dir','vc','vl','ta','td','tl'].forEach(id=>$(id).addEventListener('input',()=>{try{localStorage.setItem('rs_'+id,$(id).value)}catch(e){};render();}));
-['dir','vc','vl','ta','td','tl'].forEach(id=>{try{const v=localStorage.getItem('rs_'+id);if(v!==null)$(id).value=v;}catch(e){}});
+['dir','vc','vl','ta','td','tl','flip'].forEach(id=>$(id).addEventListener('input',()=>{try{localStorage.setItem('rs_'+id,$(id).value)}catch(e){};if(id==='flip'&&lastIn&&!lastIn.isSample)load(lastIn.raw,false,lastIn.msg);else render();}));
+['dir','vc','vl','ta','td','tl','flip'].forEach(id=>{try{const v=localStorage.getItem('rs_'+id);if(v!==null)$(id).value=v;}catch(e){}});
 const ro=new ResizeObserver(()=>draw()); ro.observe($('cv'));
 
 load(makeSample(),true,'Showing a made-up sample ride (bumpy start, long leveling). Record or import your own.');
