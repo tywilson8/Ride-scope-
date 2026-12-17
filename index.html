@@ -1,9 +1,10 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ride Scope">
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Hydro ride scope</title>
+<meta name="claude:search" content="A ride-quality scope for hydraulic elevators. Record or import phone accelerometer data from a ride, see measured speed plotted against a target speed profile like an oscilloscope trace, and get a list of suggested valve adjustments for start, acceleration, deceleration, leveling and stop. Looks like a dark scope screen in a steel instrument housing.">
+<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-body{padding-top:env(safe-area-inset-top,0px)}
 :root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#e6eaee,#1f2327);--ink:light-dark(#0c0e10,#eef1f3);--mute:light-dark(#4b545c,#9aa4ad);--line:light-dark(#aab3bb,#33393f);--red:#e8251a;--scr:#07110c;--grid:#15301f;--trace:#3cff8a;--demand:#ffd23c;--ghost:#6a7f9a;--acc:#4cc3ff}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -45,8 +46,8 @@ details{margin-top:18px;background:var(--panel);border:1px solid var(--line);bor
 summary{font:600 16px "Inter Tight",Inter,sans-serif;cursor:pointer;min-height:28px}
 ol{padding-left:20px;margin:8px 0}li{margin-bottom:4px}
 .tag{font-size:12px;background:var(--red);color:#fff;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:middle}
+.ver{font-size:12px;color:var(--mute);margin-top:14px}
 </style>
-</head><body>
 
 <div class="band">
   <div class="top">
@@ -104,12 +105,13 @@ ol{padding-left:20px;margin:8px 0}li{margin-bottom:4px}
   <details>
     <summary>How to get a recording</summary>
     <ol>
-      <li><b>Live:</b> tap Record ride, set the phone flat on the floor (screen up or down, it works out which from gravity), run the car, pick it up and tap Stop after it's leveled and still. Some phones and browsers block motion sensors inside this page; if the status line says no sensor data, use a recorder app instead.</li>
+      <li><b>Live:</b> tap Record ride, set the phone flat on the floor (screen up or down, it works out which from gravity), run the car, pick it up and tap Stop after it's leveled and still. The jolt of picking the phone up is cut off automatically. Some phones and browsers block motion sensors inside this page; if the status line says no sensor data, use a recorder app instead.</li>
       <li><b>Recorder app:</b> free <b>phyphox</b> or <b>Physics Toolbox Sensor Suite</b>. Start recording, set phone flat, let it sit still ~2 s, run the car, wait ~2 s after stop, end. Export as <b>CSV</b> and import it here. A file that includes gravity (g-Force Meter, or "Acceleration with g") lets Auto-detect call direction reliably.</li>
       <li>Keep the phone still against the floor (no feet touching it). Leave a couple seconds of stillness before and after — the math uses those to zero itself.</li>
     </ol>
     <p class="mute">The phone measures the car's actual motion (feedback). It can't see the valve's coil/solenoid demand, so "target" is the ideal profile built from the settings above. For a true demand trace, scope the valve's control signal and compare the timing.</p>
   </details>
+  <p class="ver">Version 3 — gravity direction, pickup trim, motor-start filter</p>
 </div>
 
 <script>
@@ -158,6 +160,21 @@ function orient(raw){
   return {t:raw.t,a:raw.a.map(x=>(x!=null&&isFinite(x))?x:0),label:raw.label,upKnown:false};
 }
 
+/* ---------- cut off the phone being picked up at the end ----------
+   A pickup is a jolt bigger than any hydro ride produces (> 1.5 m/s²) in the last few seconds. */
+function trimEnd(d){
+  const n=d.a.length; if(n<100) return d;
+  const dt=(d.t[n-1]-d.t[0])/(n-1);
+  const nb=Math.max(10,Math.min(Math.round(0.8/dt),Math.round(n*0.08)));
+  const base=d.a.slice(0,nb).reduce((s,x)=>s+x,0)/nb;
+  const from=Math.max(0,n-Math.round(4/dt));
+  let cut=n;
+  for(let i=from;i<n;i++) if(Math.abs(d.a[i]-base)>1.5){cut=i;break;}
+  if(cut===n) return d;
+  cut=Math.max(Math.round(n*0.5),cut-Math.round(0.4/dt));
+  return {...d,t:d.t.slice(0,cut),a:d.a.slice(0,cut),trimmed:true};
+}
+
 /* ---------- CSV import ---------- */
 function parseTime(s){
   if(/^\d+:\d+:\d+/.test(s)){const p=s.split(':').map(Number);return p[0]*3600+p[1]*60+p[2]+(p[3]||0)/1000;}
@@ -202,8 +219,15 @@ function analyze(raw){
   const w=Math.max(1,Math.round(0.12/dt)); const as=new Array(n);
   let acc=0; for(let i=0;i<n;i++){acc+=a[i];if(i>=w)acc-=a[i-w];as[i]=acc/Math.min(i+1,w);}
   const sh=Math.floor(w/2); const sm=as.map((_,i)=>as[Math.min(n-1,i+sh)]);
-  // motion window
-  const thr=0.05; let s=sm.findIndex(x=>Math.abs(x)>thr), e=n-1; while(e>0&&Math.abs(sm[e])<=thr)e--;
+  // slow smoothing (0.4 s) to find when the CAR starts moving — motor/pump start shake averages out
+  const w2=Math.max(1,Math.round(0.4/dt)); const al=new Array(n);
+  acc=0; for(let i=0;i<n;i++){acc+=a[i];if(i>=w2)acc-=a[i-w2];al[i]=acc/Math.min(i+1,w2);}
+  const sh2=Math.floor(w2/2); const sl=al.map((_,i)=>al[Math.min(n-1,i+sh2)]);
+  // motion window: start = sustained accel for 0.25 s, end = last noticeable accel
+  const thr=0.05, need=Math.max(2,Math.round(0.25/dt));
+  let s=-1,cnt=0; for(let i=0;i<n;i++){if(Math.abs(sl[i])>0.07){if(++cnt>=need){s=i-cnt+1;break;}}else cnt=0;}
+  if(s>=0){while(s>0&&Math.abs(sm[s-1])>thr*0.6)s--;}
+  let e=n-1; while(e>0&&Math.abs(sm[e])<=thr)e--;
   if(s<0||e<=s) return null;
   s=Math.max(0,s-Math.round(0.15/dt)); e=Math.min(n-1,e+Math.round(0.15/dt));
   // integrate + detrend
@@ -331,10 +355,12 @@ function load(raw,isSample,msg){
   lastIn={raw,isSample,msg};
   let d=raw;
   if(!raw.upKnown && $('flip').value==='rev') d={...raw,a:raw.a.map(x=>-x)};
+  if(!isSample) d=trimEnd(d);
   const r=analyze(d);
   if(!r){status('No motion found in that recording — was the phone still on the floor during the run?');return;}
   run=r; sample=isSample; lastRaw=d;
   let m=msg||'';
+  if(d.trimmed) m+=' Cut off the phone being picked up at the end.';
   if(!isSample&&!raw.upKnown) m+=' This file has no gravity reading, so Auto-detect can\u2019t tell which way the phone faced. If the direction is backwards, set "Older files" to Read reversed.';
   status(m.trim());
   render();
@@ -382,7 +408,7 @@ $('sendBtn').addEventListener('click',async()=>{
   const name=`ride_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.csv`;
   const csv='time_s,accel_up_ms2\n'+lastRaw.t.map((t,i)=>t.toFixed(4)+','+lastRaw.a[i].toFixed(4)).join('\n');
   const dir=$('dir').value==='auto'?run.auto:$('dir').value;
-  const text=`Ride scope run (${dir}). Settings: contract ${$('vc').value} fpm, leveling ${$('vl').value} fpm, accel ${$('ta').value} ft/s², decel ${$('td').value} ft/s², leveling time ${$('tl').value} s. Readings: `+[...document.querySelectorAll('#read .cell')].map(c=>c.querySelector('span').textContent+' '+c.querySelector('b').textContent).join(', ');
+  const text=`Ride scope run (${dir}), app v3. Settings: contract ${$('vc').value} fpm, leveling ${$('vl').value} fpm, accel ${$('ta').value} ft/s², decel ${$('td').value} ft/s², leveling time ${$('tl').value} s. Readings: `+[...document.querySelectorAll('#read .cell')].map(c=>c.querySelector('span').textContent+' '+c.querySelector('b').textContent).join(', ');
   const file=new File([csv],name,{type:'text/csv'});
   try{
     if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text});status('Sent.');return;}
