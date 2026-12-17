@@ -1,0 +1,366 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ride Scope">
+<title>Hydro ride scope</title>
+
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>body{padding-top:env(safe-area-inset-top,0px)}
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#e6eaee,#1f2327);--ink:light-dark(#0c0e10,#eef1f3);--mute:light-dark(#4b545c,#9aa4ad);--line:light-dark(#aab3bb,#33393f);--red:#e8251a;--scr:#07110c;--grid:#15301f;--trace:#3cff8a;--demand:#ffd23c;--ghost:#6a7f9a;--acc:#4cc3ff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(18px,3vw,40px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));max-width:1240px;margin:0 auto}
+h1{font:700 clamp(30px,5vw,46px)/1.05 "Inter Tight",Inter,sans-serif;margin:0 0 6px}
+h2{font:600 20px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 10px}
+p{margin:0 0 10px}.mute{color:var(--mute);font-size:14px}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button,.file{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button.rec{background:var(--red);color:#fff;border-color:var(--red)}
+button.on{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.6}}@media(prefers-reduced-motion:reduce){button.on{animation:none}}
+button:focus-visible,.file:focus-within,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.housing{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:16px;box-shadow:0 2px 0 var(--line)}
+.scr{background:var(--scr);border-radius:8px;padding:8px;position:relative}
+canvas{display:block;width:100%}
+#cv{height:clamp(260px,42vw,420px)}#ca{height:130px;margin-top:6px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:#b9d9c4;padding:6px 4px 0}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+.status{font-size:14px;color:var(--mute);margin-top:8px;min-height:21px}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;margin-top:18px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.read{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.cell{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px}
+.cell b{display:block;font:700 24px/1.1 "Inter Tight",Inter,sans-serif}
+.cell span{font-size:13px;color:var(--mute)}
+.cell.bad b{color:var(--red)}
+.fix{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.fix li{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--mute);border-radius:8px;padding:10px 12px}
+.fix li.hi{border-left-color:var(--red)}.fix li.ok{border-left-color:#2fa860}
+.fix strong{display:block;font-size:15px}.fix em{font-style:normal;font-size:14px;color:var(--mute)}
+.set{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+input,select{font:16px Inter,sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+details{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+summary{font:600 16px "Inter Tight",Inter,sans-serif;cursor:pointer;min-height:28px}
+ol{padding-left:20px;margin:8px 0}li{margin-bottom:4px}
+.tag{font-size:12px;background:var(--red);color:#fff;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:middle}
+</style></head><body>
+
+<div class="band">
+  <div class="top">
+    <div>
+      <h1>Hydro ride scope</h1>
+      <p class="mute">Phone flat on the car floor, screen up. Speed trace vs. target profile, then what to turn.</p>
+    </div>
+    <div class="btns">
+      <button class="rec" id="recBtn" type="button">● Record ride</button>
+      <label class="file" id="fileLbl">Import CSV<input type="file" id="fileIn" accept=".csv,.txt,text/csv"></label>
+      <button id="sendBtn" type="button">Send run</button>
+      <button id="ghostBtn" type="button" title="Keep this run as a faint trace to compare against the next one">Hold as before</button>
+    </div>
+  </div>
+
+  <div class="housing">
+    <div class="scr">
+      <canvas id="cv"></canvas>
+      <canvas id="ca"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--demand)"></i>Target (demand)</span>
+        <span><i style="background:var(--trace)"></i>Measured speed (feedback)</span>
+        <span><i style="background:var(--ghost)"></i>Held run</span>
+        <span><i style="background:var(--acc)"></i>Acceleration</span>
+      </div>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="grid">
+    <section>
+      <h2>Readings <span class="tag" id="sampleTag">sample run</span></h2>
+      <div class="read" id="read"></div>
+    </section>
+    <section>
+      <h2>What to adjust</h2>
+      <ul class="fix" id="fix"></ul>
+    </section>
+  </div>
+
+  <details open>
+    <summary>Job settings (target profile)</summary>
+    <div class="set" style="margin-top:10px">
+      <label>Direction<select id="dir"><option value="auto">Auto-detect</option><option value="up">Up</option><option value="down">Down</option></select></label>
+      <label>Contract speed (fpm)<input id="vc" type="number" inputmode="decimal" value="125"></label>
+      <label>Leveling speed (fpm)<input id="vl" type="number" inputmode="decimal" value="10"></label>
+      <label>Target accel (ft/s²)<input id="ta" type="number" inputmode="decimal" step="0.1" value="1.5"></label>
+      <label>Target decel (ft/s²)<input id="td" type="number" inputmode="decimal" step="0.1" value="1.5"></label>
+      <label>Target leveling time (s)<input id="tl" type="number" inputmode="decimal" step="0.1" value="1.0"></label>
+    </div>
+    <p class="mute" style="margin-top:10px">Defaults are typical starting points, not Bucher factory numbers. Put in the job's contract speed and whatever your valve setup sheet calls for.</p>
+  </details>
+
+  <details>
+    <summary>How to get a recording</summary>
+    <ol>
+      <li><b>Live:</b> tap Record ride, set the phone flat on the floor screen-up, run the car, pick it up and tap Stop after it's leveled and still. Some phones and browsers block motion sensors inside this page; if the status line says no sensor data, use a recorder app instead.</li>
+      <li><b>Recorder app (most reliable):</b> free <b>phyphox</b> → "Acceleration (without g)", or <b>Physics Toolbox Sensor Suite</b> → g-Force Meter. Start recording, set phone flat, let it sit still ~2 s, run the car, wait ~2 s after stop, end. Export as <b>CSV</b> and import it here.</li>
+      <li>Keep the phone still against the floor (no feet touching it). Leave a couple seconds of stillness before and after — the math uses those to zero itself.</li>
+    </ol>
+    <p class="mute">The phone measures the car's actual motion (feedback). It can't see the valve's coil/solenoid demand, so "target" is the ideal profile built from the settings above. For a true demand trace, scope the valve's control signal and compare the timing.</p>
+  </details>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const FPM=196.85, G=9.80665, FT=3.28084;
+let run=null, ghost=null, sample=true, lastRaw=null;
+
+/* ---------- sample run (synthetic, marked as sample) ---------- */
+function makeSample(){
+  const fs=100, t=[], a=[]; let v=0;
+  const prof=tt=>{ // velocity m/s
+    if(tt<2) return 0;
+    if(tt<2.1) return 0.12*(tt-2)/0.1;         // start bump
+    if(tt<3.9) return 0.12+ (0.6-0.12)*(tt-2.1)/1.8;
+    if(tt<7) return 0.6;
+    if(tt<8.3) return 0.6-(0.6-0.05)*(tt-7)/1.3;
+    if(tt<11.2) return 0.05;                     // long leveling creep
+    if(tt<11.3) return 0.05*(11.3-tt)/0.1;       // hard stop
+    return 0;
+  };
+  for(let i=0;i<14*fs;i++){
+    const tt=i/fs, v2=prof(tt+1/fs);
+    a.push((v2-prof(tt))*fs + (Math.random()-.5)*0.04 + (tt>4&&tt<7?Math.sin(tt*40)*0.03:0));
+    t.push(tt);
+  }
+  return {t,a};
+}
+
+/* ---------- CSV import ---------- */
+function parseTime(s){
+  if(/^\d+:\d+:\d+/.test(s)){const p=s.split(':').map(Number);return p[0]*3600+p[1]*60+p[2]+(p[3]||0)/1000;}
+  return parseFloat(s);
+}
+function parseCSV(txt){
+  const lines=txt.split(/\r?\n/).filter(l=>l.trim());
+  const d=[',',';','\t'].sort((x,y)=>lines[0].split(y).length-lines[0].split(x).length)[0];
+  const head=lines[0].split(d).map(s=>s.replace(/"/g,'').trim());
+  const rows=lines.slice(1).map(l=>l.split(d).map(s=>s.replace(/"/g,'').trim()));
+  let ti=head.findIndex(h=>/time/i.test(h)); if(ti<0) ti=0;
+  let ai=head.findIndex(h=>/linear/i.test(h)&&/z/i.test(h));
+  if(ai<0) ai=head.findIndex((h,i)=>i!==ti&&/(^|[^a-y])z/i.test(h));
+  if(ai<0) ai=Math.min(3,head.length-1);
+  let t=[],a=[];
+  for(const r of rows){const tt=parseTime(r[ti]),aa=parseFloat(r[ai]);if(isFinite(tt)&&isFinite(aa)){t.push(tt);a.push(aa);}}
+  if(t.length<50) throw new Error('Could not find enough numeric time / Z-acceleration rows.');
+  const dts=t.slice(1,200).map((x,i)=>x-t[i]).sort((x,y)=>x-y), mdt=dts[dts.length>>1];
+  if(mdt>1) t=t.map(x=>x/1000);               // ms
+  const t0=t[0]; t=t.map(x=>x-t0);
+  const med=[...a].sort((x,y)=>x-y)[a.length>>1];
+  const isG=/g/i.test(head[ai])&&!/m\/s/i.test(head[ai]) || Math.abs(Math.abs(med)-1)<0.2;
+  if(isG) a=a.map(x=>x*G);
+  return {t,a,label:head[ai]};
+}
+
+/* ---------- analysis ---------- */
+function analyze(raw){
+  const {t}=raw; let a=raw.a.slice(); const n=a.length;
+  const dt=(t[n-1]-t[0])/(n-1);
+  // baseline from the stillest stretch at the start
+  const nb=Math.max(10,Math.min(Math.round(0.8/dt),Math.round(n*0.08)));
+  const base=a.slice(0,nb).reduce((s,x)=>s+x,0)/nb;
+  a=a.map(x=>x-base);
+  // smoothing
+  const w=Math.max(1,Math.round(0.12/dt)); const as=new Array(n);
+  let acc=0; for(let i=0;i<n;i++){acc+=a[i];if(i>=w)acc-=a[i-w];as[i]=acc/Math.min(i+1,w);}
+  const sh=Math.floor(w/2); const sm=as.map((_,i)=>as[Math.min(n-1,i+sh)]);
+  // motion window
+  const thr=0.05; let s=sm.findIndex(x=>Math.abs(x)>thr), e=n-1; while(e>0&&Math.abs(sm[e])<=thr)e--;
+  if(s<0||e<=s) return null;
+  s=Math.max(0,s-Math.round(0.15/dt)); e=Math.min(n-1,e+Math.round(0.15/dt));
+  // integrate + detrend
+  let v=new Array(n).fill(0); for(let i=s+1;i<=e;i++) v[i]=v[i-1]+sm[i]*dt;
+  const drift=v[e]; for(let i=s;i<=e;i++) v[i]-=drift*(i-s)/(e-s);
+  const mean=v.slice(s,e+1).reduce((x,y)=>x+y,0);
+  const auto=mean>=0?'up':'down';
+  const sgn=mean>=0?1:-1;
+  const sp=v.map(x=>x*sgn), ac=sm.map(x=>x*sgn), rawac=a.map(x=>x*sgn);
+  const seg=sp.slice(s,e+1).slice().sort((x,y)=>x-y); const vmax=seg[Math.floor(seg.length*0.97)];
+  let aE=s; while(aE<e&&sp[aE]<0.9*vmax)aE++;
+  let dS=e; while(dS>s&&sp[dS]<0.9*vmax)dS--;
+  let lS=dS; while(lS<e&&sp[lS]>0.3*vmax)lS++;
+  let stop=e; while(stop>lS&&sp[stop]<0.01)stop--;
+  // leveling region: after decel finishes, slope flattens
+  let lv=lS; const win=Math.round(0.25/dt);
+  while(lv<stop-win && Math.abs(sp[lv+win]-sp[lv])/(win*dt)>0.12) lv++;
+  const levSpd=lv<stop? median(sp.slice(lv,stop)) : 0;
+  const levT=(stop-lv)*dt;
+  const pk=(i0,i1,f)=>{let m=0;for(let i=Math.max(0,i0);i<=Math.min(n-1,i1);i++)m=Math.max(m,f(rawac[i]));return m;};
+  const n4=Math.round(0.35/dt);
+  const accAvg=(aE>s)? vmax*0.9/((aE-s)*dt):0;
+  const decAvg=(lS>dS)? (sp[dS]-sp[lS])/((lS-dS)*dt):0;
+  const startPk=pk(s,s+n4,x=>x);
+  const stopPk=pk(stop-Math.round(n4/2),stop+n4,x=>Math.abs(x));
+  // ride roughness at full speed
+  let vib=0,c=0; for(let i=aE;i<=dS;i++){vib+=(a[i]-sm[i])**2;c++;} vib=c?Math.sqrt(vib/c):0;
+  // speed hunting at full speed
+  let hunt=0; const cut=Math.round((dS-aE)*0.15); if(dS-aE>4*cut&&cut>0){const fs=sp.slice(aE+cut,dS-cut);hunt=Math.max(...fs)-Math.min(...fs);}
+  return {t,ac,sp,s,e,aE,dS,lS,lv,stop,vmax,levSpd,levT,accAvg,decAvg,startPk,stopPk,vib,hunt,auto,
+    accT:(aE-s)*dt,decT:(lS-dS)*dt,fullT:(dS-aE)*dt,total:(stop-s)*dt,peakAcc:pk(s,aE,x=>x),peakDec:pk(dS,lS,x=>-x)};
+}
+function median(x){const y=x.slice().sort((p,q)=>p-q);return y.length?y[y.length>>1]:0;}
+
+/* ---------- target (demand) profile ---------- */
+function target(r){
+  const V=+$('vc').value/FPM, VL=+$('vl').value/FPM, A=+$('ta').value/FT, D=+$('td').value/FT, TL=+$('tl').value;
+  const t0=r.t[r.s], td=r.t[r.dS];
+  const pts=[[t0,0]]; const ta=V/A; pts.push([t0+ta,V]);
+  const tds=Math.max(t0+ta,td); pts.push([tds,V]);
+  const tdd=(V-VL)/D; pts.push([tds+tdd,VL]); pts.push([tds+tdd+TL,VL]); pts.push([tds+tdd+TL+0.25,0]);
+  return pts;
+}
+
+/* ---------- drawing ---------- */
+function setup(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;const x=cv.getContext('2d');x.scale(d,d);return [x,r.width,r.height];}
+function draw(){
+  const [x,W,H]=setup($('cv')), [y,W2,H2]=setup($('ca'));
+  [[x,W,H],[y,W2,H2]].forEach(([c,w,h])=>{c.fillStyle='#07110c';c.fillRect(0,0,w,h);});
+  if(!run) return;
+  const r=run, tg=target(r);
+  const tA=Math.max(0,r.t[r.s]-1), tB=Math.min(r.t[r.t.length-1],Math.max(r.t[r.stop],tg[tg.length-1][0])+1.2);
+  const vTop=Math.max(+$('vc').value*1.15, r.vmax*FPM*1.15, ghost?ghost.vmax*FPM*1.15:0);
+  const L=44,R=10,T=10,B=24;
+  const X=t=>L+(t-tA)/(tB-tA)*(W-L-R), Y=v=>T+(1-v/vTop)*(H-T-B);
+  // grid
+  x.strokeStyle='#15301f';x.lineWidth=1;x.fillStyle='#6f9c80';x.font='12px Inter,sans-serif';
+  const step=vTop>300?100:vTop>120?25:10;
+  for(let v=0;v<=vTop;v+=step){x.beginPath();x.moveTo(L,Y(v));x.lineTo(W-R,Y(v));x.stroke();x.fillText(v,6,Y(v)+4);}
+  for(let s=Math.ceil(tA);s<=tB;s++){x.beginPath();x.moveTo(X(s),T);x.lineTo(X(s),H-B);x.stroke();if((s-Math.ceil(tA))%2===0)x.fillText((s-r.t[r.s]).toFixed(0)+'s',X(s)-6,H-6);}
+  x.fillText('fpm',6,T+2);
+  // phase bands
+  const band=(i0,i1,col)=>{x.fillStyle=col;x.fillRect(X(r.t[i0]),T,X(r.t[i1])-X(r.t[i0]),H-T-B);};
+  if(r.stop>r.lv) band(r.lv,r.stop,'rgba(255,210,60,.07)');
+  const line=(pts,col,wd,dash)=>{x.strokeStyle=col;x.lineWidth=wd;x.setLineDash(dash||[]);x.beginPath();pts.forEach(([t,v],i)=>i?x.lineTo(X(t),Y(v)):x.moveTo(X(t),Y(v)));x.stroke();x.setLineDash([]);};
+  if(ghost){const off=r.t[r.s]-ghost.t[ghost.s];const gp=[];for(let i=Math.max(0,ghost.s-50);i<=Math.min(ghost.t.length-1,ghost.stop+80);i+=2)gp.push([ghost.t[i]+off,ghost.sp[i]*FPM]);line(gp,'#6a7f9a',2);}
+  line(tg.map(([t,v])=>[t,v*FPM]),'#ffd23c',2,[7,5]);
+  const mp=[];for(let i=0;i<r.t.length;i++){if(r.t[i]<tA||r.t[i]>tB)continue;mp.push([r.t[i],Math.max(0,r.sp[i])*FPM]);}
+  x.shadowColor='#3cff8a';x.shadowBlur=6;line(mp,'#3cff8a',2.5);x.shadowBlur=0;
+  x.fillStyle='#ffd23c';if(r.stop>r.lv)x.fillText('leveling',X(r.t[r.lv])+4,T+14);
+  // accel panel
+  const am=Math.max(1.2,...r.ac.map(Math.abs).filter((_,i)=>r.t[i]>=tA&&r.t[i]<=tB))*FT;
+  const Y2=v=>H2/2-v/am*(H2/2-8), X2=t=>L+(t-tA)/(tB-tA)*(W2-L-R);
+  y.strokeStyle='#15301f';y.beginPath();y.moveTo(L,H2/2);y.lineTo(W2-R,H2/2);y.stroke();
+  y.fillStyle='#6f9c80';y.font='12px Inter,sans-serif';y.fillText('ft/s²',6,14);y.fillText('0',20,H2/2+4);
+  y.strokeStyle='#4cc3ff';y.lineWidth=1.5;y.beginPath();let f=1;
+  for(let i=0;i<r.t.length;i++){if(r.t[i]<tA||r.t[i]>tB)continue;const p=[X2(r.t[i]),Y2(r.ac[i]*FT)];f?y.moveTo(...p):y.lineTo(...p);f=0;}
+  y.stroke();
+}
+
+/* ---------- readings + recommendations ---------- */
+function render(){
+  draw();
+  $('sampleTag').hidden=!sample;
+  const r=run; if(!r){$('read').textContent='';$('fix').textContent='';return;}
+  const dir=$('dir').value==='auto'?r.auto:$('dir').value, D=dir==='up'?'Up':'Down';
+  const vc=+$('vc').value, vl=+$('vl').value, ta=+$('ta').value, td=+$('td').value, tl=+$('tl').value;
+  const spd=r.vmax*FPM, lv=r.levSpd*FPM, acc=r.accAvg*FT, dec=r.decAvg*FT;
+  const startJ=r.startPk/Math.max(r.accAvg,0.05), stopJ=r.stopPk*FT;
+  const cells=[
+    ['Direction',D,0],
+    ['Top speed',spd.toFixed(0)+' fpm',Math.abs(spd-vc)/vc>0.1],
+    ['Accel time',r.accT.toFixed(1)+' s',0],
+    ['Avg accel',acc.toFixed(2)+' ft/s²',acc>ta*1.3],
+    ['Avg decel',dec.toFixed(2)+' ft/s²',dec>td*1.3],
+    ['Leveling speed',lv.toFixed(0)+' fpm',Math.abs(lv-vl)>Math.max(4,vl*0.4)],
+    ['Leveling time',r.levT.toFixed(1)+' s',r.levT>tl*1.8||r.levT<0.3],
+    ['Start bump',startJ.toFixed(1)+'×',startJ>2.2],
+    ['Stop jolt',stopJ.toFixed(1)+' ft/s²',stopJ>3.5],
+    ['Full-speed hunt',(r.hunt*FPM).toFixed(0)+' fpm',r.hunt*FPM>vc*0.08],
+    ['Vibration',(r.vib/G*1000).toFixed(0)+' mg',r.vib/G*1000>25],
+    ['Floor-to-floor',r.total.toFixed(1)+' s',0],
+  ];
+  $('read').innerHTML=cells.map(([k,v,b])=>`<div class="cell${b?' bad':''}"><span>${k}</span><b>${v}</b></div>`).join('');
+
+  const out=[];
+  const add=(lvl,title,why)=>out.push({lvl,title,why});
+  if(startJ>2.2) add('hi',`${D} start is bumping — soften the start (slower opening / soft-start adjustment)`,`Kick at start is ${startJ.toFixed(1)}× the average accel. Car jumps before it ramps.`);
+  if(acc>ta*1.3) add('hi',`${D} acceleration too quick — slow the ${dir} accel adjustment`,`Average ${acc.toFixed(2)} vs target ${ta} ft/s².`);
+  else if(acc<ta*0.6&&r.accT>0.5) add('',`${D} acceleration is lazy — speed up the ${dir} accel a bit`,`Average ${acc.toFixed(2)} vs target ${ta} ft/s²; ${r.accT.toFixed(1)} s to get to speed.`);
+  if(spd<vc*0.9) add('hi',`Not reaching contract speed ${dir}`,`${spd.toFixed(0)} vs ${vc} fpm. ${dir==='up'?'Check full-speed up adjustment, pump/motor output and relief setting.':'Check full-speed down adjustment and oil temp/viscosity.'}`);
+  else if(spd>vc*1.1) add('hi',`Running over contract speed ${dir}`,`${spd.toFixed(0)} vs ${vc} fpm — bring the ${dir} full-speed adjustment down.`);
+  if(r.hunt*FPM>vc*0.08) add('',`Speed hunting at full speed`,`Swinging ${(r.hunt*FPM).toFixed(0)} fpm. Look for air in the oil, a sticky main spool, or pressure/temp compensation off.`);
+  if(dec>td*1.3) add('hi',`${D} decel too abrupt — slow the ${dir} deceleration`,`Average ${dec.toFixed(2)} vs target ${td} ft/s². Feels like a drop into leveling.`);
+  if(r.levT>tl*1.8) add('hi',`Leveling too long (${r.levT.toFixed(1)} s creep)`,`Slowdown is happening too early or decel is too fast. Move the ${dir} slowdown vane/switch closer to floor, or slow the decel so it rolls into leveling.`);
+  else if(r.levT<0.3) add('hi',`No real leveling — car is landing straight from decel`,`Risk of overshoot/undershoot. Move ${dir} slowdown farther from floor or speed up decel so you get ~${tl} s of leveling.`);
+  if(Math.abs(lv-vl)>Math.max(4,vl*0.4)) add('',`${D} leveling speed ${lv>vl?'too fast':'too slow'}`,`${lv.toFixed(0)} vs ${vl} fpm — adjust ${dir} leveling speed.`);
+  if(stopJ>3.5) add('hi',`Hard stop — soften the ${dir} stop`,`${stopJ.toFixed(1)} ft/s² jolt at stop. ${dir==='up'?'Slow the up-stop/valve closing and check the motor run-on/delay.':'Slow the down-stop closing; check for leveling speed too high going into the stop.'}`);
+  if(r.vib/G*1000>25) add('',`Rough at speed (${(r.vib/G*1000).toFixed(0)} mg)`,`Not a valve adjustment usually — check rail alignment, guide shoes/rollers, pump/motor noise.`);
+  if(!out.length) add('ok','Ride looks good','Everything within the targets in Job settings.');
+  $('fix').innerHTML=out.map(o=>`<li class="${o.lvl}"><strong>${o.title}</strong><em>${o.why}</em></li>`).join('');
+}
+
+function load(raw,isSample,msg){
+  const r=analyze(raw);
+  if(!r){status('No motion found in that recording — was the phone still on the floor during the run?');return;}
+  run=r; sample=isSample; lastRaw=raw;
+  if($('dir').value==='auto') {}
+  status(msg||'');
+  render();
+}
+function status(m){$('status').textContent=m;}
+
+/* ---------- import ---------- */
+$('fileIn').addEventListener('change',async ev=>{
+  const f=ev.target.files[0]; if(!f) return;
+  try{const d=parseCSV(await f.text());load(d,false,`Loaded ${f.name} — using column "${d.label}".`);}
+  catch(err){status('Could not read that file: '+err.message);}
+  ev.target.value='';
+});
+
+/* ---------- live record ---------- */
+let rec=null;
+$('recBtn').addEventListener('click',async()=>{
+  const b=$('recBtn');
+  if(rec){ // stop
+    window.removeEventListener('devicemotion',rec.h); clearTimeout(rec.chk);
+    b.textContent='● Record ride'; b.classList.remove('on');
+    const r=rec; rec=null;
+    if(r.t.length<50){status('No sensor data came through. This browser is blocking motion sensors here — use phyphox or Physics Toolbox and import the CSV.');return;}
+    const t0=r.t[0]; load({t:r.t.map(x=>(x-t0)/1000),a:r.a},false,`Recorded ${r.t.length} samples.`);
+    return;
+  }
+  try{ if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){const p=await DeviceMotionEvent.requestPermission();if(p!=='granted'){status('Motion permission was denied.');return;}} }catch(e){}
+  rec={t:[],a:[],h:null};
+  rec.h=e=>{const ac=e.acceleration&&e.acceleration.z!=null?e.acceleration.z:(e.accelerationIncludingGravity?e.accelerationIncludingGravity.z:null);if(ac==null)return;rec.t.push(performance.now());rec.a.push(ac);};
+  window.addEventListener('devicemotion',rec.h);
+  rec.chk=setTimeout(()=>{if(rec&&rec.t.length<5)status('No sensor data yet — this browser may block motion sensors in this page. Tap Stop and use a recorder app + Import CSV.');},2500);
+  b.textContent='■ Stop'; b.classList.add('on');
+  status('Recording… set the phone flat, screen up, wait 2 s, then run the car.');
+});
+
+$('sendBtn').addEventListener('click',async()=>{
+  if(!lastRaw||sample){status('Record a ride first, then tap Send run.');return;}
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  const name=`ride_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.csv`;
+  const csv='time_s,accel_z_ms2\n'+lastRaw.t.map((t,i)=>t.toFixed(4)+','+lastRaw.a[i].toFixed(4)).join('\n');
+  const dir=$('dir').value==='auto'?run.auto:$('dir').value;
+  const text=`Ride scope run (${dir}). Settings: contract ${$('vc').value} fpm, leveling ${$('vl').value} fpm, accel ${$('ta').value} ft/s², decel ${$('td').value} ft/s², leveling time ${$('tl').value} s. Readings: `+[...document.querySelectorAll('#read .cell')].map(c=>c.querySelector('span').textContent+' '+c.querySelector('b').textContent).join(', ');
+  const file=new File([csv],name,{type:'text/csv'});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text});status('Sent.');return;}
+  }catch(e){if(e&&e.name==='AbortError'){status('');return;}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();
+  status('Saved '+name+' — attach it in the Claude chat.');
+});
+$('ghostBtn').addEventListener('click',()=>{if(run){ghost=run;status('Held this run. Make your adjustment, record again, and compare.');draw();}});
+['dir','vc','vl','ta','td','tl'].forEach(id=>$(id).addEventListener('input',()=>{try{localStorage.setItem('rs_'+id,$(id).value)}catch(e){};render();}));
+['dir','vc','vl','ta','td','tl'].forEach(id=>{try{const v=localStorage.getItem('rs_'+id);if(v!==null)$(id).value=v;}catch(e){}});
+const ro=new ResizeObserver(()=>draw()); ro.observe($('cv'));
+
+load(makeSample(),true,'Showing a made-up sample ride (bumpy start, long leveling). Record or import your own.');
+}
+</script>
+
+</body></html>
