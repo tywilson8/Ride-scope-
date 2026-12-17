@@ -111,7 +111,7 @@ ol{padding-left:20px;margin:8px 0}li{margin-bottom:4px}
     </ol>
     <p class="mute">The phone measures the car's actual motion (feedback). It can't see the valve's coil/solenoid demand, so "target" is the ideal profile built from the settings above. For a true demand trace, scope the valve's control signal and compare the timing.</p>
   </details>
-  <p class="ver">Version 3 — gravity direction, pickup trim, motor-start filter</p>
+  <p class="ver">Version 4 — direction from gravity reading only, pickup trim, motor-start filter</p>
 </div>
 
 <script>
@@ -153,7 +153,9 @@ function orient(raw){
     const rest=ok.slice(0,n0).reduce((s,[x])=>s+x,0)/n0;
     if(Math.abs(rest)>G*0.5){
       const sg=Math.sign(rest);
-      const a=raw.a.map((x,i)=>(x!=null&&isFinite(x))?x*sg:((g[i]!=null&&isFinite(g[i]))?(g[i]-rest)*sg:0));
+      // Build up-accel from the gravity reading itself. On iPhone the two motion readings don't
+      // share the same sign, but within the gravity reading an upward push always adds to gravity.
+      let last=rest; const a=g.map(x=>{if(x!=null&&isFinite(x))last=x;return (last-rest)*sg;});
       return {t:raw.t,a,label:raw.label,upKnown:true};
     }
   }
@@ -408,7 +410,7 @@ $('sendBtn').addEventListener('click',async()=>{
   const name=`ride_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.csv`;
   const csv='time_s,accel_up_ms2\n'+lastRaw.t.map((t,i)=>t.toFixed(4)+','+lastRaw.a[i].toFixed(4)).join('\n');
   const dir=$('dir').value==='auto'?run.auto:$('dir').value;
-  const text=`Ride scope run (${dir}), app v3. Settings: contract ${$('vc').value} fpm, leveling ${$('vl').value} fpm, accel ${$('ta').value} ft/s², decel ${$('td').value} ft/s², leveling time ${$('tl').value} s. Readings: `+[...document.querySelectorAll('#read .cell')].map(c=>c.querySelector('span').textContent+' '+c.querySelector('b').textContent).join(', ');
+  const text=`Ride scope run (${dir}), app v4. Settings: contract ${$('vc').value} fpm, leveling ${$('vl').value} fpm, accel ${$('ta').value} ft/s², decel ${$('td').value} ft/s², leveling time ${$('tl').value} s. Readings: `+[...document.querySelectorAll('#read .cell')].map(c=>c.querySelector('span').textContent+' '+c.querySelector('b').textContent).join(', ');
   const file=new File([csv],name,{type:'text/csv'});
   try{
     if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text});status('Sent.');return;}
